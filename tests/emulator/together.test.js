@@ -99,6 +99,7 @@ describe('a reservation with wrong details is refused', () => {
     ['an end that is not a real day', { checkOut: '2027-07-32' }],
     ['a date in another form', { checkOut: '4/7/2027' }],
     ['a date with a time', { checkOut: '2027-07-04T00:00:00.000Z' }],
+    ['a start with a time', { checkIn: '2027-07-01T00:00:00.000Z' }],
     ['a date that is not text', { checkOut: new Date('2027-07-04') }],
     ['an empty name', { customerName: '' }],
     ['a name that is not text', { customerName: 5 }],
@@ -209,6 +210,19 @@ describe('a booking that is already there', () => {
 
     expect(await cancelBooking(db, PUBLIC_CHALET, other)).toBe(true);
   });
+
+  test('does not lose a night to someone else when another booking is cancelled', async () => {
+    const other = await bookStay(db, 'assistant-1', PUBLIC_CHALET, bookingForm({ checkIn: '2027-07-10', checkOut: '2027-07-12' }));
+    const batch = writeBatch(db);
+    batch.delete(at('reservations', other));
+    batch.update(at('months', '2027-07'), {
+      'nights.10': deleteField(),
+      'nights.11': deleteField(),
+      'nights.03': 'someone-else',
+      lastReservationId: other,
+    });
+    await assertFails(batch.commit());
+  });
 });
 
 test('cancelling a booking cannot free another month, even one that is booked from its first to its last night', async () => {
@@ -222,6 +236,15 @@ test('cancelling a booking cannot free another month, even one that is booked fr
 
   const { nights } = await database.bookingsOf(PUBLIC_CHALET);
   expect(Object.values(nights).filter((id) => id === august)).toHaveLength(31);
+});
+
+test('cancelling a booking cannot write to a month it has no nights in', async () => {
+  const july = await bookStay(db, 'assistant-1', PUBLIC_CHALET, bookingForm({ checkIn: '2027-07-01', checkOut: '2027-07-04' }));
+  const batch = writeBatch(db);
+  batch.delete(at('reservations', july));
+  batch.set(at('months', '2027-07'), { nights: {}, lastReservationId: july });
+  batch.set(at('months', '2027-11'), { nights: {}, lastReservationId: july });
+  await assertFails(batch.commit());
 });
 
 test('a cancelled reservation cannot come back without its nights', async () => {
