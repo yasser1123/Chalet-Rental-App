@@ -1,126 +1,110 @@
-# 📌 Chalet Rental Mobile Application
+# Chalet Rental
 
-## 📖 Introduction
-Welcome to the **Chalet Rental Mobile Application**, a powerful tool designed for **brokers and renters** to efficiently manage and organize their bookings. This application helps prevent conflicts between different chalets, avoids **double bookings**, and ensures a seamless user experience. 
+A booking app for a small chalet brokerage, in Arabic. The team takes the bookings on a phone. A customer can look at the chalets and see which nights are free.
 
-The system operates on **Role-Based Access Control (RBAC)**, restricting specific actions such as adding, editing, and deleting chalets to **admins only**, while assistants can manage reservations.
+Its main promise: **two people can never book the same night, even if they tap at the same second.** The database refuses the second booking, so the promise does not depend on the app behaving well.
 
----
+## What it does
 
-## 🚀 Technology Stack
-- **Front-end:** React Native, Expo
-- **Back-end:** Firebase (Firestore, Authentication)
-- **Tools:** Firebase Authentication, Firestore
-- **Libraries:** React Navigation, React Native Paper
+| | Any signed-in account | Assistant | Admin |
+|---|:---:|:---:|:---:|
+| See the public chalets and which nights are taken | yes | yes | yes |
+| See the guests' names and phones, and the owner's phone | | yes | yes |
+| Take and cancel bookings | | yes | yes |
+| See hidden chalets | | | yes |
+| Add, edit, hide and delete chalets | | | yes |
 
----
+- The table above is enforced by the database rules in [`firestore.rules`](firestore.rules). The screens only hide what would be refused anyway.
+- A new account has no role. Nobody can give themselves one, and no screen can: see [Roles](#roles).
+- A stay from the 5th to the 8th uses the nights 5, 6 and 7. The 8th stays free for the next guest.
+- Every open screen follows the database. When one assistant takes a booking, the other sees the nights turn purple without a refresh.
+- Messages are in Arabic and name the problem: which dates are taken, which field is missing, why the sign-in failed. Numbers typed on an Arabic keyboard work.
 
-## 📥 Installation Guide
+## Why a night cannot be booked twice
 
-### Prerequisites:
-1. Install **Node.js** (version 20.18.0 or higher)
-2. Create a new project folder and open it with **VS Code**
-3. Install the Expo CLI globally:
-   ```sh
-   npm install -g expo-cli
-   ```
+```
+chalets/{chalet}                    name, description, price, resort, isPublic
+chalets/{chalet}/private/owner      the owner's phone, staff only
+chalets/{chalet}/months/2027-07     { nights: { "05": "reservation A", "06": "reservation A" } }
+chalets/{chalet}/reservations/{id}  dates, guest, phone, staff only
+users/{uid}                         name, email, role
+```
 
-### Steps:
-1. **Clone the repository**:
-   ```sh
-   git clone https://github.com/yasser1123/Chalet-Rental-App.git
-   ```
-2. **Navigate to the project folder**:
-   ```sh
-   cd ChaletRentalApp
-   ```
-3. **Install dependencies**:
-   ```sh
-   npm install
-   ```
-4. **Run the application**:
-   ```sh
-   npx expo start
-   ```
-5. Download **Expo Go** on your mobile device.
-6. **Scan the QR code** displayed in the terminal and wait for the app to load.
+Each night of a chalet is one slot in the record of its month, and a slot holds one reservation. A booking writes the reservation and its nights in one step. The rules accept that step only when
 
----
+1. every slot it fills was empty,
+2. it fills exactly the nights of the stay, not one more or less,
+3. the reservation and its nights appear together, and on cancelling disappear together.
 
-## 🔄 Waterfall Model Implementation
-This project follows the **Waterfall Model**, ensuring a structured and systematic approach to software development.
+The month records hold no personal data, so everyone who is signed in may read them for the calendar.
 
-### 1️⃣ Requirements Analysis
-**Key Features Identified:**
-✅ User Authentication (Admin & Assistants)  
-✅ Role-Based Access Control (RBAC)  
-✅ Chalet Management (Add, Edit, Delete)  
-✅ Reservation System with Conflict Prevention  
-✅ View and Track Reservations  
-✅ Simple & Efficient UI/UX Design  
+The first idea was one record per night. That is simpler, but a reservation could then be saved without its nights, because the rules may look at only a few other records per write, too few to check 30 nights. With one record per month a stay of up to 60 nights touches three records at most, and the rules check all of it.
 
-### 2️⃣ System Analysis & Design
-**Technology Choices:**
-- **React Native** – Cross-platform mobile app development
-- **Firebase Firestore** – Real-time database for smooth data handling
-- **Firebase Authentication** – Secure user logins & role management
-- **React Navigation** – Intuitive user experience
-- **React Native Paper** – Beautiful UI components
+## Try it on your computer
 
-### 3️⃣ Implementation
-✔️ Developed **authentication & role-based access**  
-✔️ Built the **chalet management system**  
-✔️ Designed a **conflict-free reservation system**  
-✔️ Integrated **React Navigation & UI components**  
+No Firebase account is needed. Everything runs in the Firebase emulator, with invented data. You need Node.js 20 and Java 17 or newer.
 
-### 4️⃣ Testing
-🛠 **Unit Testing** – Ensured correct authentication and data flow  
-🔗 **Integration Testing** – Verified reservations & chalet interactions  
-📲 **End-to-End Testing** – Simulated real-world user scenarios  
+```sh
+npm ci
+npm run emulators       # keep it running
+npm run seed            # in a second terminal: accounts and chalets
+npm run web:emulator    # the app in a browser, connected to the emulator
+```
 
-### 5️⃣ Maintenance & Future Enhancements
-🔹 **Bug Fixes & Security Patches**  
-🔹 **Role & Permission Refinements**  
-🔹 **Push Notifications for Booking Updates**  
-🔹 **Remote Configuration for Real-Time Changes**  
+`npm run seed` prints the accounts and their password. They exist only inside the emulator.
 
----
+`npm start` without the emulator setting connects to the live project in [`src/firebase.js`](src/firebase.js).
 
-## ⚠️ Disadvantages of the Waterfall Model & Personal Insights
-### 🔴 Challenges Faced:
-❌ **Lack of Flexibility** – New features required revisiting earlier phases.  
-❌ **Late Bug Discovery** – Fixing major issues during testing was time-consuming.  
+On a phone, SDK 51 needs a development build (`npx expo run:android`), because the Expo Go app in the stores only opens newer SDKs.
 
-### 📝 Personal Opinion:
-The Waterfall Model works well for small to mid-scale projects where structured development is necessary. However, for larger projects requiring frequent updates, an **Agile methodology** might be a better fit.
+## Tests
 
----
+| Command | What it checks |
+|---|---|
+| `npm test` | Dates, forms, messages, the migration plan, and what each role sees on the screens |
+| `npm run test:emulator` | The real rules file on the Firestore emulator (needs Java) |
+| `npm run build:web:emulator`, then `npm run test:browser` | The booking flow in Chrome: two assistants, a customer and the admin |
 
-## 📌 Future Enhancements
-🔹 **Improve Input Validation** to enhance security  
-🔹 **Add Batch Reservation Processing** for efficiency  
-🔹 **Enhance Role Management Features** for scalability  
-🔹 **Introduce a Dark Mode UI** for a better user experience  
+All of them run on GitHub for every pull request.
 
----
+The tests on the emulator include:
 
-## 🤝 Contributing 
-Contributions are welcome! Please follow these steps:
+- **The race.** 20 clients book the same week at the same moment, ten times over. Exactly one wins each time. It runs once through the app and once with clients that skip the app's own check, so that only the database can say no. The same race against the old way of saving lets all 20 in, which shows that the test can fail.
+- **Every role on every collection**, including people who are not signed in.
+- **A hostile client** that sends hundreds of almost correct bookings and cancellations. After each accepted one, the calendar and the reservations are compared.
 
-1. **Fork** the repository.
-2. **Create a new branch** (`git checkout -b feature/YourFeature`).
-3. **Commit your changes** (`git commit -m 'Add some feature'`).
-4. **Push to the branch** (`git push origin feature/YourFeature`).
-5. **Open a pull request**.
+## Roles
 
----
+A role is a field in `users/{uid}`: `admin` or `assistant`. It is set in the Firebase console, or with
 
-## 🙏 Acknowledgments
-- **OpenCV** – Image processing capabilities
-- **Firebase** – Real-time database and authentication
-- **React Native & Expo** – Powerful mobile development tools
-- **React Native Paper** – Modern UI components
+```sh
+npm run set-role -- --project <your project> --email someone@example.com --role assistant
+```
 
----
+## Use it with your own Firebase project
 
-💡 *Feel free to contribute by following the guidelines in* [CONTRIBUTING.md](CONTRIBUTING.md). 🚀
+1. Put your project's values in `src/firebase.js` and turn on email and password sign-in.
+2. Publish the rules: `npx firebase deploy --only firestore:rules --project <your project>`.
+3. Sign up in the app, then make that account the admin with `set-role`.
+
+**Coming from the old version?** It kept bookings inside the public chalet record. Publish the new rules first, so that the old app cannot add any more of them, then move the data:
+
+```sh
+npm run migrate -- --project <your project>            # only reports
+npm run migrate -- --project <your project> --write    # writes, then checks the result
+```
+
+The old calendar also coloured the end date of a booking. The new one treats it as the day the guest leaves, so that night becomes free. The report names each such night: if your end dates meant the last night, correct those bookings before you write.
+
+When two old bookings overlap, the first keeps its nights and the other is set aside for a person to decide. Nothing is thrown away. The scripts need [credentials for your project](https://firebase.google.com/docs/admin/setup) and never pick a project by themselves.
+
+## Good to know
+
+- One booking is 60 nights at most.
+- A booking cannot be edited. Cancel it and book again, so that its nights are checked again.
+- Booking needs a connection. Offline, the app says so after a few seconds and saves nothing.
+- The web version is there to try and test the app. The app was made for phones. Since this rewrite the phone version has been built and its screens tested, but not yet tried on a real phone.
+
+## Built with
+
+Expo SDK 51, React Native 0.74, Expo Router, React Native Paper, React Native Calendars, Firebase Authentication and Cloud Firestore. Tests: Jest, the Firebase emulator, Playwright.

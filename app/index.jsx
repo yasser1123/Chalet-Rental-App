@@ -1,31 +1,23 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { View, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { Button, TextInput, Text, Title } from 'react-native-paper';
-import { initializeApp } from '@firebase/app';
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from '@firebase/auth';
-import { getFirestore, doc, setDoc, getDoc } from 'firebase/firestore';
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { router } from 'expo-router';
+import { AppError } from '../src/data/errors';
+import { createProfile } from '../src/data/users';
+import { auth, db } from '../src/firebase';
+import { errorMessage } from '../src/messages';
+import { useSession } from '../src/session';
+import ErrorText from '../src/ui/ErrorText';
 
-const firebaseConfig = {
-  apiKey: "AIzaSyD8bAK12lgZhYtrSM-odzaEjdS_OZmRCdA",
-  authDomain: "chalet-rental-app.firebaseapp.com",
-  projectId: "chalet-rental-app",
-  storageBucket: "chalet-rental-app.appspot.com",
-  messagingSenderId: "345787228069",
-  appId: "1:345787228069:web:d8466b77e9f0e58900124c"
-};
-
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
-
-const AuthScreen = ({ email, setEmail, password, setPassword, isLogin, setIsLogin, handleAuthentication, username, setUsername }) => (
+const AuthScreen = ({ email, setEmail, password, setPassword, isLogin, setIsLogin, handleAuthentication, username, setUsername, busy, problem }) => (
   <View style={styles.authContainer}>
     <Title style={styles.title}>{isLogin ? 'تسجيل الدخول' : 'إنشاء حساب'}</Title>
     {!isLogin && (
       <TextInput
         style={styles.input}
         label="اسم المستخدم"
+        accessibilityLabel="اسم المستخدم"
         value={username}
         onChangeText={setUsername}
         mode="outlined"
@@ -34,20 +26,24 @@ const AuthScreen = ({ email, setEmail, password, setPassword, isLogin, setIsLogi
     <TextInput
       style={styles.input}
       label="البريد الإلكتروني"
+      accessibilityLabel="البريد الإلكتروني"
       value={email}
       onChangeText={setEmail}
       mode="outlined"
       keyboardType="email-address"
+      autoCapitalize="none"
     />
     <TextInput
       style={styles.input}
       label="كلمة المرور"
+      accessibilityLabel="كلمة المرور"
       value={password}
       onChangeText={setPassword}
       secureTextEntry
       mode="outlined"
     />
-    <Button mode="contained" onPress={handleAuthentication} style={styles.button}>
+    <ErrorText>{problem}</ErrorText>
+    <Button mode="contained" onPress={handleAuthentication} disabled={busy} style={styles.button}>
       {isLogin ? 'تسجيل الدخول' : 'إنشاء حساب'}
     </Button>
     <Button onPress={() => setIsLogin(!isLogin)} style={styles.toggleButton}>
@@ -56,11 +52,12 @@ const AuthScreen = ({ email, setEmail, password, setPassword, isLogin, setIsLogi
   </View>
 );
 
-const AuthenticatedScreen = ({ user, handleLogout, username }) => (
+const AuthenticatedScreen = ({ user, handleLogout, username, problem }) => (
   <View style={styles.authContainer}>
     <Title style={styles.title}>مرحبا, {username || 'User'}!</Title>
     <Text style={styles.emailText}>{user.email}</Text>
-    <Button mode="contained" onPress={() => router.push('chaletList')} style={styles.button}>
+    <ErrorText>{problem}</ErrorText>
+    <Button mode="contained" onPress={() => router.push('/chaletList')} style={styles.button}>
       انتقل إلى الشاشة الرئيسية
     </Button>
     <Button mode="contained" onPress={handleLogout} style={styles.logoutButton}>
@@ -70,56 +67,40 @@ const AuthenticatedScreen = ({ user, handleLogout, username }) => (
 );
 
 const App = () => {
+  const { user, username: savedUsername, loading } = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
-  const [user, setUser] = useState(null);
   const [isLogin, setIsLogin] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [userProfile, setUserProfile] = useState(null);
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      if (currentUser) {
-        try {
-          const userDoc = await getDoc(doc(db, 'users', currentUser.uid));
-          if (userDoc.exists()) {
-            setUserProfile(userDoc.data());
-          }
-        } catch (error) {
-          console.error('Error fetching user profile:', error.message);
-        }
-      } else {
-        setUserProfile(null);
-      }
-      setUser(currentUser);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, []);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
 
   const handleAuthentication = async () => {
+    setBusy(true);
+    setProblem('');
     try {
       if (isLogin) {
-        await signInWithEmailAndPassword(auth, email, password);
-        console.log('User signed in successfully!');
+        await signInWithEmailAndPassword(auth, email.trim(), password);
       } else {
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        await setDoc(doc(db, 'users', userCredential.user.uid), { username, email });
-        console.log('User created successfully!');
+        // Before the account is created, because the database refuses such a name afterwards.
+        if (!username.trim()) throw new AppError('missing-username');
+        if (username.trim().length > 100) throw new AppError('long-username');
+        const userCredential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        await createProfile(db, userCredential.user, username);
       }
     } catch (error) {
-      console.error('Authentication error:', error.message);
+      setProblem(errorMessage(error));
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleLogout = async () => {
     try {
       await signOut(auth);
-      console.log('User logged out successfully!');
+      setPassword('');
     } catch (error) {
-      console.error('Logout error:', error.message);
+      setProblem(errorMessage(error));
     }
   };
 
@@ -134,7 +115,7 @@ const App = () => {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       {user ? (
-        <AuthenticatedScreen user={user} handleLogout={handleLogout} username={userProfile?.username} />
+        <AuthenticatedScreen user={user} handleLogout={handleLogout} username={savedUsername} problem={problem} />
       ) : (
         <AuthScreen
           email={email}
@@ -142,10 +123,15 @@ const App = () => {
           password={password}
           setPassword={setPassword}
           isLogin={isLogin}
-          setIsLogin={setIsLogin}
+          setIsLogin={(value) => {
+            setProblem('');
+            setIsLogin(value);
+          }}
           handleAuthentication={handleAuthentication}
           username={username}
           setUsername={setUsername}
+          busy={busy}
+          problem={problem}
         />
       )}
     </ScrollView>
