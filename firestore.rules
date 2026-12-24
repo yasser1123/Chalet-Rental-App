@@ -155,21 +155,20 @@ service cloud.firestore {
 
       match /months/{month} {
         // One write to a month either books or gives back the nights of one reservation.
+        // Always ask exists() first: get() of a record that is not there is an error, not null.
         function changesOnlyNightsOf(id) {
           let path = /databases/$(database)/documents/chalets/$(chaletId)/reservations/$(id);
-          let before = get(path);
-          let after = getAfter(path);
           let nights = request.resource.data.nights;
           let change = nights.diff(resource == null ? {} : resource.data.nights);
-          return before == null
+          return change.addedKeys().size() > 0
             // The reservation is new in this same write: exactly its nights are added, in its name.
-            ? change.addedKeys() == nightsIn(month, after.data)
+            ? !exists(path)
+              && change.addedKeys() == nightsIn(month, getAfter(path).data)
               && change.affectedKeys() == change.addedKeys()
-              && change.addedKeys().size() > 0
               && slotsOf(id, nights) == change.addedKeys().size()
             // The reservation is deleted in this same write: exactly its nights are given back.
-            : after == null
-              && change.removedKeys() == nightsIn(month, before.data)
+            : !existsAfter(path)
+              && change.removedKeys() == nightsIn(month, get(path).data)
               && change.affectedKeys() == change.removedKeys()
               && change.removedKeys().size() > 0;
         }
