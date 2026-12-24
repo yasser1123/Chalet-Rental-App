@@ -9,9 +9,23 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  unit:
+    name: Unit and screen tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  emulator:
+    name: Rules and booking tests on the Firestore emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -27,14 +41,12 @@ jobs:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ hashFiles('package-lock.json') }}
       - run: npm ci
-      - name: Unit and screen tests
-        run: npm test
-      - name: Security rules and booking tests on the Firestore emulator
-        run: npm run test:emulator
+      - run: npm run test:emulator
 
   browser:
+    name: Booking flow in Chrome
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -50,10 +62,8 @@ jobs:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ hashFiles('package-lock.json') }}
       - run: npm ci
-      - name: Build the web version for the emulator
-        run: npm run build:web:emulator
-      - name: Booking flow in a real browser
-        run: npm run test:browser
+      - run: npm run build:web:emulator
+      - run: npm run test:browser
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
