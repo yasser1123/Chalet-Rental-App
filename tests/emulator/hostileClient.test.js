@@ -115,7 +115,7 @@ test(`after ${ATTEMPTS} almost correct writes the calendar and the reservations 
     }
     Object.entries(months).forEach(([month, data]) => batch.set(at('months', month), data));
 
-    const before = stored.length;
+    const before = stored.map(({ id }) => id);
     const accepted = await batch.commit().then(
       () => true,
       (error) => {
@@ -130,8 +130,10 @@ test(`after ${ATTEMPTS} almost correct writes the calendar and the reservations 
       expect({ attempt, twice: nightsBookedTwice(now.reservations) }).toEqual({ attempt, twice: [] });
       stored = now.reservations;
       calendar = now.nights;
-      if (stored.length > before) count.booked += 1;
-      if (stored.length < before) count.cancelled += 1;
+      // By id and not by the number of reservations: one write can cancel a booking and add another.
+      const after = stored.map(({ id }) => id);
+      if (after.some((id) => !before.includes(id))) count.booked += 1;
+      if (before.some((id) => !after.includes(id))) count.cancelled += 1;
     }
   }
 
