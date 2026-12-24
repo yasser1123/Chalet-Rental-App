@@ -48,6 +48,25 @@ const newChalet = () => chalet({ createdAt: serverTimestamp() });
 const august = bookingForm({ checkIn: '2027-08-01', checkOut: '2027-08-03' });
 const chaletDoc = (db, id, ...path) => doc(db, 'chalets', id, ...path);
 
+// A reservation and its nights always go together, and the rule for months asks for the role as well.
+// These two are about records that came apart, for example by hand in the console: then the rule for
+// reservations is the only one that asks.
+const LOOSE = { checkIn: '2027-10-10', checkOut: '2027-10-12', customerName: 'ضيف', customerPhone: '01000000000', numberOfPeople: 2, notes: '' };
+const looseDoc = (db) => chaletDoc(db, PUBLIC_CHALET, 'reservations', 'loose');
+const october = (nights) =>
+  database.withoutRules((db) => setDoc(chaletDoc(db, PUBLIC_CHALET, 'months', '2027-10'), { nights, lastReservationId: 'loose' }));
+
+async function addToNightsAlreadyThere(db, uid) {
+  await october({ 10: 'loose', 11: 'loose' });
+  return setDoc(looseDoc(db), { ...LOOSE, createdBy: uid ?? 'nobody', createdAt: serverTimestamp() });
+}
+
+async function deleteWithoutNights(db) {
+  await october({});
+  await database.withoutRules((open) => setDoc(looseDoc(open), { ...LOOSE, createdBy: 'admin', createdAt: serverTimestamp() }));
+  return deleteDoc(looseDoc(db));
+}
+
 const ACTIONS = [
   // [what, who may, how]
   ['read their own profile', SIGNED_IN, (db, uid) => getDoc(doc(db, 'users', uid ?? 'customer'))],
@@ -92,6 +111,8 @@ const ACTIONS = [
   ['change a reservation', NOBODY, (db) => updateDoc(chaletDoc(db, PUBLIC_CHALET, 'reservations', booked[PUBLIC_CHALET]), { notes: 'x' })],
   ['cancel a booking of a public chalet', STAFF, (db) => cancelBooking(db, PUBLIC_CHALET, booked[PUBLIC_CHALET])],
   ['cancel a booking of a hidden chalet', ADMIN, (db) => cancelBooking(db, HIDDEN_CHALET, booked[HIDDEN_CHALET])],
+  ['add a reservation whose nights are already there', STAFF, addToNightsAlreadyThere],
+  ['delete a reservation whose nights are gone', STAFF, deleteWithoutNights],
 
   ['read a collection the rules do not know', NOBODY, (db) => getDocs(collection(db, 'other'))],
   ['write a collection the rules do not know', NOBODY, (db) => setDoc(doc(db, 'other', 'x'), { a: 1 })],
