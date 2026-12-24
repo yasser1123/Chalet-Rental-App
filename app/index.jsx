@@ -82,7 +82,9 @@ const App = () => {
       if (isLogin) {
         await signInWithEmailAndPassword(auth, email.trim(), password);
       } else {
+        // Before the account is created, because the database refuses such a name afterwards.
         if (!username.trim()) throw new AppError('missing-username');
+        if (username.trim().length > 100) throw new AppError('long-username');
         const userCredential = await createUserWithEmailAndPassword(auth, email.trim(), password);
         await createProfile(db, userCredential.user, username);
       }

@@ -53,6 +53,15 @@ test('a new account needs a name before anything is created', async () => {
   expect(createUserWithEmailAndPassword).not.toHaveBeenCalled();
 });
 
+test('a name that the database would refuse is stopped before the account is created', async () => {
+  render(<SignInScreen />);
+  press('هل تحتاج إلى حساب؟ إنشاء حساب');
+  type('اسم المستخدم', 'a'.repeat(101));
+  press('إنشاء حساب');
+  expect(await screen.findByText('اسم المستخدم طويل جدًا.')).toBeTruthy();
+  expect(createUserWithEmailAndPassword).not.toHaveBeenCalled();
+});
+
 test('a new account gets a profile with its name', async () => {
   const user = { uid: 'new', email: 'new@example.com' };
   createUserWithEmailAndPassword.mockResolvedValue({ user });
