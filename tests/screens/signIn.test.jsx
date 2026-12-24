@@ -5,7 +5,11 @@ import { createProfile } from '../../src/data/users';
 import { useSession } from '../../src/session';
 import { people } from './support';
 
-jest.mock('firebase/auth');
+jest.mock('firebase/auth', () => ({
+  createUserWithEmailAndPassword: jest.fn(),
+  signInWithEmailAndPassword: jest.fn(),
+  signOut: jest.fn(),
+}));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('../../src/firebase', () => ({ auth: 'auth', db: 'db' }));
 jest.mock('../../src/session', () => ({ useSession: jest.fn() }));

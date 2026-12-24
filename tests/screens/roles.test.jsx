@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import ChaletDetailScreen from '../../app/chalet/[id]';
 import ChaletList from '../../app/chaletList';
 import { watchBookedNights } from '../../src/data/bookings';
@@ -29,9 +29,9 @@ beforeEach(() => {
   watchChalets.mockImplementation(answer([chalet], 2));
 });
 
-const see = async (person, Screen) => {
+const see = (person, Screen) => {
   useSession.mockReturnValue(people[person]);
-  await act(async () => render(<Screen />));
+  render(<Screen />);
   return (name) => Boolean(screen.queryByRole('button', { name }));
 };
 
@@ -40,8 +40,8 @@ test.each([
   ['customer', false, false, false],
   ['assistant', true, false, true],
   ['admin', true, true, true],
-])('%s sees the right buttons on the chalet page', async (person, books, manages, seesPhone) => {
-  const hasButton = await see(person, ChaletDetailScreen);
+])('%s sees the right buttons on the chalet page', (person, books, manages, seesPhone) => {
+  const hasButton = see(person, ChaletDetailScreen);
   expect(screen.getByDisplayValue('شاليه النورس')).toBeTruthy();
   expect(hasButton('تقديم حجز')).toBe(books);
   expect(hasButton('عرض الحجوزات')).toBe(books);
@@ -56,8 +56,8 @@ test.each([
   ['customer', false],
   ['assistant', false],
   ['admin', true],
-])('%s asks for the right chalets', async (person, isAdmin) => {
-  const hasButton = await see(person, ChaletList);
+])('%s asks for the right chalets', (person, isAdmin) => {
+  const hasButton = see(person, ChaletList);
   expect(watchChalets).toHaveBeenCalledWith('db', isAdmin, expect.any(Function), expect.any(Function));
   expect(hasButton('إضافة شاليه')).toBe(isAdmin);
 });
