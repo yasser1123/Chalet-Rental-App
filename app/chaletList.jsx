@@ -1,43 +1,37 @@
 import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, FlatList, ActivityIndicator } from 'react-native';
-import { Text, Button, Card, useTheme, Title } from 'react-native-paper';
-import { useNavigation } from '@react-navigation/native';
-import { getAuth } from 'firebase/auth';
-import { db } from './firebaseConfig';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { Text, Button, Card, useTheme } from 'react-native-paper';
+import { useRouter } from 'expo-router';
+import { watchChalets } from '../src/data/chalets';
+import { db } from '../src/firebase';
+import { errorMessage } from '../src/messages';
+import { useSession } from '../src/session';
+import ErrorText from '../src/ui/ErrorText';
 
 const ChaletList = () => {
+  const { user, isAdmin, loading: loadingSession } = useSession();
   const [chalets, setChalets] = useState([]);
-  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
-  const navigation = useNavigation();
+  const [problem, setProblem] = useState('');
+  const router = useRouter();
   const theme = useTheme();
 
   useEffect(() => {
-    const fetchChalets = async () => {
-      setLoading(true);
-      try {
-        const auth = getAuth();
-        const currentUser = auth.currentUser;
-        let q;
-        if (currentUser && currentUser.email === 'admin@gmail.com') {
-          setIsAdmin(true);
-          q = query(collection(db, 'chalets'));
-        } else {
-          q = query(collection(db, 'chalets'), where('isPublic', '==', true));
-        }
-        const querySnapshot = await getDocs(q);
-        const fetchedChalets = querySnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
-        setChalets(fetchedChalets);
-      } catch (error) {
-        console.error("Error fetching chalets: ", error);
-      } finally {
+    if (loadingSession || !user) return undefined;
+    return watchChalets(
+      db,
+      isAdmin,
+      (found) => {
+        setChalets(found);
+        setProblem('');
         setLoading(false);
-      }
-    };
-
-    fetchChalets();
-  }, []);
+      },
+      (error) => {
+        setProblem(errorMessage(error));
+        setLoading(false);
+      },
+    );
+  }, [loadingSession, user, isAdmin]);
 
   if (loading) {
     return (
@@ -51,6 +45,7 @@ const ChaletList = () => {
     
     <View style={styles.container}>
       <Text style={styles.title}>Chalets' List</Text>
+      <ErrorText>{problem}</ErrorText>
       <FlatList
         data={chalets}
         keyExtractor={(item) => item.id}
@@ -60,7 +55,7 @@ const ChaletList = () => {
               <Text style={styles.chaletName}>الاسم: {item.name}</Text>
             </Card.Content>
             <Card.Actions>
-              <Button onPress={() => navigation.navigate('chalet/[name]', { name: item.name })}>
+              <Button onPress={() => router.push({ pathname: '/chalet/[id]', params: { id: item.id } })}>
                 عرض التفاصيل
               </Button>
             </Card.Actions>
@@ -68,7 +63,7 @@ const ChaletList = () => {
         )}
       />
       {isAdmin && (
-        <Button mode="contained" onPress={() => navigation.navigate('AddChalet')}>
+        <Button mode="contained" onPress={() => router.push('/AddChalet')}>
           إضافة شاليه
         </Button>
       )}

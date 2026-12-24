@@ -1,18 +1,26 @@
-import * as React from 'react';
-import { AppRegistry, I18nManager } from 'react-native';
+import { useEffect } from 'react';
+import { I18nManager } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
-import { name as appName } from '../app.json';
-import { Stack } from "expo-router";
+import { Stack, router, useSegments } from 'expo-router';
+import { SessionProvider, useSession } from '../src/session';
 
 I18nManager.forceRTL(true);
 I18nManager.allowRTL(true);
 
-const App = () => {
+const Screens = () => {
+  const { user, loading } = useSession();
+  const onSignInScreen = useSegments().length === 0;
+
+  // Every other screen needs someone who is signed in, also when it is opened by a link.
+  useEffect(() => {
+    if (!loading && !user && !onSignInScreen) router.replace('/');
+  }, [loading, user, onSignInScreen]);
+
   return (
     <Stack>
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="chaletList" options={{ title: 'قائمة الشاليهات' }} />
-      <Stack.Screen name="chalet/[name]" options={{ title: 'تفاصيل الشاليه' }} />
+      <Stack.Screen name="chalet/[id]" options={{ title: 'تفاصيل الشاليه' }} />
       <Stack.Screen name="submitReservationScreen" options={{ title: 'تقديم الحجز' }} />
       <Stack.Screen name="chaletReservationsScreen" options={{ title: 'حجوزات الشاليه' }} />
       <Stack.Screen name="AddChalet" options={{ title: 'إضافة شاليه' }} />
@@ -20,12 +28,12 @@ const App = () => {
   );
 };
 
-const Main = () => {
-  return (
-    <PaperProvider>
-      <App />
-    </PaperProvider>
-  );
-};
+const RootLayout = () => (
+  <PaperProvider>
+    <SessionProvider>
+      <Screens />
+    </SessionProvider>
+  </PaperProvider>
+);
 
-AppRegistry.registerComponent(appName, () => Main);
+export default RootLayout;
