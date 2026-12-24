@@ -58,13 +58,16 @@ describe('the public record refuses', () => {
     ['a list of reservations, the way the old app saved them', { reservations: [{ customerName: 'ضيف' }] }],
     ['an empty name', { name: '' }],
     ['a name that is not text', { name: 5 }],
+    ['a list as the name', { name: ['x'] }], // a list has a size too, like text
     ['an endless name', { name: 'a'.repeat(101) }],
     ['a price as text', { price: '1500' }],
     ['a price below zero', { price: -1 }],
     ['an endless description', { description: 'a'.repeat(5001) }],
     ['a description that is not text', { description: null }],
+    ['a list as the description', { description: ['x'] }],
     ['an endless resort', { resort: 'a'.repeat(101) }],
     ['a resort that is not text', { resort: 5 }],
+    ['a list as the resort', { resort: ['x'] }],
     ['a "public" that is not yes or no', { isPublic: 'yes' }],
   ])('%s', async (_, changes) => {
     await assertFails(setDoc(doc(admin, 'chalets', 'new'), chalet({ createdAt: serverTimestamp(), ...changes })));
@@ -80,6 +83,7 @@ describe('the public record refuses', () => {
     const owner = doc(admin, 'chalets', PUBLIC_CHALET, 'private', 'owner');
     await assertFails(setDoc(owner, { ownerContact: '0', customerName: 'ضيف' }));
     await assertFails(setDoc(owner, { ownerContact: 0 }));
+    await assertFails(setDoc(owner, { ownerContact: ['0'] }));
     await assertFails(setDoc(owner, { ownerContact: '1'.repeat(101) }));
   });
 });

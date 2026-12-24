@@ -102,6 +102,7 @@ describe('a reservation with wrong details is refused', () => {
     ['a date that is not text', { checkOut: new Date('2027-07-04') }],
     ['an empty name', { customerName: '' }],
     ['a name that is not text', { customerName: 5 }],
+    ['a list as the name', { customerName: ['x'] }], // a list has a size too, like text
     ['an endless name', { customerName: 'a'.repeat(101) }],
     ['an empty phone', { customerPhone: '' }],
     ['a phone with letters', { customerPhone: '0100000000a' }],
@@ -111,6 +112,7 @@ describe('a reservation with wrong details is refused', () => {
     ['half a person', { numberOfPeople: 2.5 }],
     ['people as text', { numberOfPeople: '4' }],
     ['notes that are not text', { notes: null }],
+    ['a list as the notes', { notes: ['x'] }],
     ['endless notes', { notes: 'a'.repeat(1001) }],
     ['the name of someone else as the one who booked', { createdBy: 'admin' }],
     ['a made-up booking time', { createdAt: new Date('2020-01-01') }],
@@ -123,6 +125,12 @@ describe('a reservation with wrong details is refused', () => {
     batch.set(at('months', '2027-07'), { nights: JULY, lastReservationId: 'mine' });
     await assertFails(batch.commit());
   });
+});
+
+test('an end in a thirteenth month is refused, although it counts as two nights', async () => {
+  const months = { '2027-12': nightsFor('mine', ['30', '31']) };
+  await assertFails(write({ booking: reservation({ checkIn: '2027-12-30', checkOut: '2027-13-01' }), months }));
+  await assertSucceeds(write({ booking: reservation({ checkIn: '2027-12-30', checkOut: '2028-01-01' }), months }));
 });
 
 describe('a booking that is already there', () => {

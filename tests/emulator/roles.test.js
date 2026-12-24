@@ -117,6 +117,7 @@ describe('a new account writes its own profile', () => {
     ["with someone else's email", 'new', profile({ email: 'admin@example.com' })],
     ['without a name', 'new', profile({ username: '' })],
     ['with a name that is not text', 'new', profile({ username: 7 })],
+    ['with a list as the name', 'new', profile({ username: ['x'] })],
     ['with an endless name', 'new', profile({ username: 'a'.repeat(101) })],
     ['in the place of another account', 'someone-else', profile()],
   ])('but not %s', async (_, uid, data) => {
