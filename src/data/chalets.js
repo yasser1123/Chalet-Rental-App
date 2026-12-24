@@ -16,6 +16,8 @@ import { AppError } from './errors';
 const chaletRef = (db, chaletId) => doc(db, 'chalets', chaletId);
 // The owner's phone is not in the chalet itself, because every signed-in person can read that one.
 const ownerRef = (db, chaletId) => doc(db, 'chalets', chaletId, 'private', 'owner');
+// Bookings that scripts/migrateOldBookings.js could not move. They hold names and phones.
+const oldBookingsRef = (db, chaletId) => doc(db, 'chalets', chaletId, 'private', 'oldBookings');
 
 function checked(form) {
   const result = checkChaletForm(form);
@@ -46,12 +48,13 @@ async function cancelAllBookings(db, chaletId) {
   for (const reservation of reservations.docs) await cancelBooking(db, chaletId, reservation.id);
 }
 
-/** Deletes a chalet with everything under it. If it stops halfway it can simply be started again. */
+/** Deletes a chalet with everything under it. If it stops while bookings are being cancelled, it can be started again. */
 export async function deleteChalet(db, chaletId) {
   await cancelAllBookings(db, chaletId);
 
   const batch = writeBatch(db);
   batch.delete(ownerRef(db, chaletId));
+  batch.delete(oldBookingsRef(db, chaletId));
   batch.delete(chaletRef(db, chaletId));
   await batch.commit();
 

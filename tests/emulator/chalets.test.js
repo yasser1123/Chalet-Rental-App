@@ -93,6 +93,8 @@ test('deleting a chalet deletes its bookings, its calendar and the phone, and no
   await bookStay(admin, 'admin', PUBLIC_CHALET, bookingForm({ checkIn: '2027-07-30', checkOut: '2027-08-02' }));
   await cancelBooking(admin, PUBLIC_CHALET, await bookStay(admin, 'admin', PUBLIC_CHALET, bookingForm({ checkIn: '2027-10-01', checkOut: '2027-10-02' })));
   await bookStay(admin, 'admin', HIDDEN_CHALET, bookingForm());
+  // Bookings that the migration set aside hold names and phones too.
+  await database.withoutRules((db) => setDoc(doc(db, 'chalets', PUBLIC_CHALET, 'private', 'oldBookings'), { bookings: [{ customerName: 'ضيف' }] }));
 
   await deleteChalet(admin, PUBLIC_CHALET);
 

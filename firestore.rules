@@ -153,6 +153,12 @@ service cloud.firestore {
         allow delete: if isAdmin();
       }
 
+      // Old bookings that the migration could not move. Only the Firebase console shows them, but
+      // they have to go when the chalet goes.
+      match /private/oldBookings {
+        allow delete: if isAdmin();
+      }
+
       match /months/{month} {
         // One write to a month either books or gives back the nights of one reservation.
         // Always ask exists() first: get() of a record that is not there is an error, not null.

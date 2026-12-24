@@ -73,6 +73,9 @@ const ACTIONS = [
   ['list the private records', NOBODY, (db) => getDocs(collection(db, 'chalets', PUBLIC_CHALET, 'private'))],
   ["change the owner's phone", ADMIN, (db) => setDoc(chaletDoc(db, PUBLIC_CHALET, 'private', 'owner'), { ownerContact: '0' })],
   ["delete the owner's phone", ADMIN, (db) => deleteDoc(chaletDoc(db, PUBLIC_CHALET, 'private', 'owner'))],
+  ['read the bookings that were set aside', NOBODY, (db) => getDoc(chaletDoc(db, PUBLIC_CHALET, 'private', 'oldBookings'))],
+  ['change the bookings that were set aside', NOBODY, (db) => setDoc(chaletDoc(db, PUBLIC_CHALET, 'private', 'oldBookings'), { bookings: [] })],
+  ['delete the bookings that were set aside', ADMIN, (db) => deleteDoc(chaletDoc(db, PUBLIC_CHALET, 'private', 'oldBookings'))],
   ['write another private record', NOBODY, (db) => setDoc(chaletDoc(db, PUBLIC_CHALET, 'private', 'other'), { ownerContact: '0' })],
 
   ['read one month of a public chalet', SIGNED_IN, (db) => getDoc(chaletDoc(db, PUBLIC_CHALET, 'months', '2027-07'))],
