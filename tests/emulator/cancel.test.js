@@ -1,6 +1,10 @@
+import * as firestore from 'firebase/firestore';
 import { arrayUnion, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { bookStay, cancelBooking } from '../../src/data/bookings';
 import { PUBLIC_CHALET, bookingForm, calendarOf, chalet, startDatabase } from './support';
+
+// A copy, so that one test can replace a function.
+jest.mock('firebase/firestore', () => ({ __esModule: true, ...jest.requireActual('firebase/firestore') }));
 
 let database;
 
@@ -18,6 +22,22 @@ test('the nights of a cancelled booking can be booked again', async () => {
   await expect(book(1)).rejects.toMatchObject({ code: 'dates-taken', details: ['2027-07-01'] });
   expect(await cancelBooking(database.as('assistant-2'), PUBLIC_CHALET, id)).toBe(true);
   await expect(book(1)).resolves.toEqual(expect.any(String));
+});
+
+test('a booking that was saved although the answer got lost is not refused by its own nights', async () => {
+  // The connection drops after the database saved the booking. The app only sees "unavailable" and tries again.
+  let drops = 1;
+  jest.spyOn(firestore, 'runTransaction').mockImplementationOnce(async (db, action) => {
+    const real = jest.requireActual('firebase/firestore').runTransaction;
+    await real(db, action);
+    drops -= 1;
+    return real(db, action); // what the SDK does after "unavailable"
+  });
+  const id = await book(1);
+  expect(drops).toBe(0);
+  const { reservations, nights } = await database.bookingsOf(PUBLIC_CHALET);
+  expect(reservations).toHaveLength(1);
+  expect(nights).toEqual({ '2027-07-01': id });
 });
 
 test('two assistants cancel the same booking at once: only that booking goes', async () => {

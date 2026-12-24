@@ -22,15 +22,18 @@ const FIELDS = {
 };
 
 const WRONG_LOGIN = 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
-const OFFLINE = 'لا يوجد اتصال بالإنترنت. لم يتم الحفظ.';
+// The connection dropped while saving, so the app cannot know whether it was saved.
+const INTERRUPTED = 'انقطع الاتصال أثناء الحفظ. راجع الحجوزات قبل أن تحاول مرة أخرى.';
 const UNKNOWN = 'حدث خطأ. حاول مرة أخرى.';
 
 const ERRORS = {
   'invalid-form': 'راجع البيانات المطلوبة.',
   'permission-denied': 'ليس لديك صلاحية للقيام بذلك.',
-  unavailable: OFFLINE,
-  'deadline-exceeded': OFFLINE,
+  offline: 'لا يوجد اتصال بالإنترنت. لم يتم الحفظ.',
+  unavailable: INTERRUPTED,
+  'deadline-exceeded': INTERRUPTED,
   'missing-username': 'اكتب اسم المستخدم.',
+  'long-username': 'اسم المستخدم طويل جدًا.',
   'auth/invalid-email': 'البريد الإلكتروني غير صحيح.',
   'auth/missing-email': 'اكتب البريد الإلكتروني.',
   'auth/missing-password': 'اكتب كلمة المرور.',

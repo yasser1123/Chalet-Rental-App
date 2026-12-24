@@ -100,7 +100,7 @@ const SubmitReservationScreen = () => {
 
       <ErrorText>{problem}</ErrorText>
       <Button mode="contained" onPress={handleReservation} disabled={busy} style={styles.button}>
-        تقديم الحجز
+        {busy ? 'جاري الحفظ...' : 'تقديم الحجز'}
       </Button>
     </ScrollView>
   );

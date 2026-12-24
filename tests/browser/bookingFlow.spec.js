@@ -121,6 +121,21 @@ test('an empty booking form says what is missing', async ({ browser }) => {
   }
 });
 
+test('without a connection the app says so and saves nothing', async ({ browser }) => {
+  const page = await openChaletAs(browser, 'assistant', 'شاليه المرجان');
+  await fillBooking(page, { from: 5, to: 7, guest: 'ضيف بلا اتصال' });
+  await page.context().setOffline(true);
+  await submit(page);
+  await expect(text(page, 'لا يوجد اتصال بالإنترنت. لم يتم الحفظ.')).toBeVisible({ timeout: 20000 });
+  await page.context().setOffline(false);
+
+  const other = await openChaletAs(browser, 'assistant-2', 'شاليه المرجان');
+  await expectNights(other, { free: [5, 6] });
+  // Back online the same form works.
+  await submit(page);
+  await expectNights(other, { booked: [5, 6], free: [7] });
+});
+
 test('two assistants press the button at the same moment: one gets the week, the other is told', async ({ browser }) => {
   const pages = await Promise.all(['assistant', 'assistant-2'].map((uid) => openChaletAs(browser, uid, 'شاليه المرجان')));
   await Promise.all(pages.map((page, i) => fillBooking(page, { from: 20, to: 27, guest: `ضيف ${i + 1}` })));

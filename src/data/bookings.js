@@ -23,24 +23,40 @@ function nightsOfMonth(snapshot) {
   return Object.fromEntries(Object.entries(nights).map(([day, id]) => [`${snapshot.id}-${day}`, id]));
 }
 
-async function takenNights(read, db, chaletId, { checkIn, checkOut }) {
+/** The nights in the months of a stay, as { '2027-01-05': reservationId }. */
+async function bookedNights(read, db, chaletId, { checkIn, checkOut }) {
   const months = nightsByMonth(checkIn, checkOut);
   const snapshots = await Promise.all(months.map(({ month }) => read(monthRef(db, chaletId, month))));
-  return findTakenNights(Object.assign({}, ...snapshots.map(nightsOfMonth)), checkIn, checkOut);
+  return Object.assign({}, ...snapshots.map(nightsOfMonth));
 }
 
-/** Books a stay and returns the reservation id. Throws AppError 'invalid-form' or 'dates-taken'. */
+/** Books a stay and returns the reservation id. Throws AppError 'invalid-form', 'dates-taken' or 'offline'. */
 export async function bookStay(db, uid, chaletId, form) {
   const { errors, booking } = checkBookingForm(form);
   if (!booking) throw new AppError('invalid-form', errors);
 
   const reservation = doc(reservationsRef(db, chaletId));
+  // Throws when someone else has one of the nights. Returns true when they are already ours, which
+  // happens when the booking was saved but the connection dropped before the answer came.
+  const checkNights = async (read) => {
+    const nights = await bookedNights(read, db, chaletId, booking);
+    const taken = findTakenNights(nights, booking.checkIn, booking.checkOut);
+    if (taken.length && taken.every((night) => nights[night] === reservation.id)) return true;
+    if (taken.length) throw new AppError('dates-taken', taken);
+    return false;
+  };
+
+  // A first look. Without a connection it fails within seconds and surely nothing was saved, while
+  // the transaction below would keep trying for more than a minute.
+  await checkNights(getDocFromServer).catch((error) => {
+    throw error.code === 'unavailable' ? new AppError('offline') : error;
+  });
+
   try {
     await runTransaction(
       db,
       async (transaction) => {
-        const taken = await takenNights((ref) => transaction.get(ref), db, chaletId, booking);
-        if (taken.length) throw new AppError('dates-taken', taken);
+        if (await checkNights((ref) => transaction.get(ref))) return;
 
         transaction.set(reservation, { ...booking, createdBy: uid, createdAt: serverTimestamp() });
         for (const { month, days } of nightsByMonth(booking.checkIn, booking.checkOut)) {
@@ -55,11 +71,11 @@ export async function bookStay(db, uid, chaletId, form) {
   } catch (error) {
     // When someone else takes a night between our reading and our writing, the rules can answer
     // "permission-denied". That would be a confusing message, so look at the nights once more.
-    if (error.code === 'permission-denied') {
-      const taken = await takenNights(getDocFromServer, db, chaletId, booking).catch(() => []);
-      if (taken.length) throw new AppError('dates-taken', taken);
-    }
-    throw error;
+    if (error.code !== 'permission-denied') throw error;
+    const saved = await checkNights(getDocFromServer).catch((reason) => {
+      throw reason instanceof AppError ? reason : error;
+    });
+    if (!saved) throw error;
   }
   return reservation.id;
 }

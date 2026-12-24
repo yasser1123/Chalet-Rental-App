@@ -11,6 +11,7 @@ const mockRouter = { back: jest.fn(), canGoBack: () => true };
 jest.mock('firebase/firestore', () => ({
   collection: jest.fn(),
   doc: jest.fn(() => ({ id: 'new-reservation' })),
+  getDocFromServer: jest.fn(async () => ({ exists: () => false })),
   runTransaction: jest.fn(),
   serverTimestamp: jest.fn(),
 }));
@@ -56,9 +57,11 @@ test('while the booking is being saved the button cannot be pressed again', asyn
   let finish;
   runTransaction.mockReturnValue(new Promise((resolve) => (finish = resolve)));
   fillIn();
-  submit();
-  submit();
-  submit();
+  const button = screen.getByRole('button', { name: 'تقديم الحجز' });
+  fireEvent.press(button);
+  fireEvent.press(button);
+  fireEvent.press(button);
+  expect(await screen.findByText('جاري الحفظ...')).toBeTruthy();
   finish();
   await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
   expect(runTransaction).toHaveBeenCalledTimes(1);
