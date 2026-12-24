@@ -94,14 +94,16 @@ npm run migrate -- --project <your project>            # only reports
 npm run migrate -- --project <your project> --write    # writes, then checks the result
 ```
 
+The old calendar also coloured the end date of a booking. The new one treats it as the day the guest leaves, so that night becomes free. The report names each such night: if your end dates meant the last night, correct those bookings before you write.
+
 When two old bookings overlap, the first keeps its nights and the other is set aside for a person to decide. Nothing is thrown away. The scripts need [credentials for your project](https://firebase.google.com/docs/admin/setup) and never pick a project by themselves.
 
 ## Good to know
 
 - One booking is 60 nights at most.
 - A booking cannot be edited. Cancel it and book again, so that its nights are checked again.
-- Booking needs a connection. Offline, the app says so and saves nothing.
-- The web version is there to try and test the app. The app was made for phones.
+- Booking needs a connection. Offline, the app says so after a few seconds and saves nothing.
+- The web version is there to try and test the app. The app was made for phones. Since this rewrite the phone version has been built and its screens tested, but not yet tried on a real phone.
 
 ## Built with
 

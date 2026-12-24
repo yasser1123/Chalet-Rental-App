@@ -33,9 +33,10 @@ let aside = 0;
 for (const { id, name, move, setAside, changes, problems, movesOwnerContact } of report) {
   const names = Object.fromEntries(move.map(({ index, reservation }) => [index, reservation.customerName || 'no name']));
   console.log(`${name ?? 'no name'} (${id})`);
-  move.forEach(({ reservation, sameDay }) =>
-    console.log(`  move       ${reservation.checkIn} to ${reservation.checkOut}  ${reservation.customerName || 'no name'}${sameDay ? '  (start and end were the same day, kept as one night)' : ''}`),
-  );
+  move.forEach(({ reservation, sameDay, freedDay }) => {
+    const note = sameDay ? '  (start and end were the same day, kept as one night)' : freedDay ? `  (the night of ${freedDay} becomes free)` : '';
+    console.log(`  move       ${reservation.checkIn} to ${reservation.checkOut}  ${reservation.customerName || 'no name'}${note}`);
+  });
   setAside.forEach(({ old, checkIn, checkOut, reason, nights, with: others }) => {
     const why = reason === 'overlap'
       ? `overlaps ${others.map((other) => names[other] ?? `reservation ${other}`).join(', ')} on ${nights.join(', ')}`
@@ -50,6 +51,7 @@ for (const { id, name, move, setAside, changes, problems, movesOwnerContact } of
   aside += setAside.length;
 }
 console.log(`\n${report.length} chalets, ${moved} bookings ${options.write ? 'moved' : 'would move'}, ${aside} set aside for a person.`);
+console.log('The old calendar coloured the end date of a booking as well. Now it is the day the guest leaves, and free for the next one.');
 if (aside) console.log('Bookings that are set aside are kept in chalets/<id>/private/oldBookings, which only the Firebase console shows.');
 
 if (options.write) {

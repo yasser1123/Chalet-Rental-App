@@ -36,6 +36,7 @@ test('a sound booking moves, with the end date as the checkout day', () => {
     {
       index: 0,
       sameDay: false,
+      freedDay: '2027-07-08', // coloured in the old calendar, free in the new one
       reservation: {
         checkIn: '2027-07-01',
         checkOut: '2027-07-08',
@@ -52,6 +53,8 @@ test('a guest may arrive on the day another one leaves', () => {
   const result = plan([old(day('2027-07-01'), day('2027-07-05')), old(day('2027-07-05'), day('2027-07-08'))]);
   expect(result.setAside).toEqual([]);
   expect(result.move).toHaveLength(2);
+  // The 5th is not free after all: the next guest has it.
+  expect(result.move.map(({ freedDay }) => freedDay)).toEqual([null, '2027-07-08']);
 });
 
 test('of two bookings that overlap the first keeps its nights and the other is set aside with the reason', () => {

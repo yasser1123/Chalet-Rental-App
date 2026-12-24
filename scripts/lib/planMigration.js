@@ -59,6 +59,11 @@ export function planBookings(oldBookings, { timeZone, booked = {} }) {
     });
   });
 
+  // The old calendar coloured the end date too. Now it is the checkout day, so it can be booked.
+  move.forEach((booking) => {
+    const { checkOut } = booking.reservation;
+    booking.freedDay = booking.sameDay || checkOut in nightsTaken ? null : checkOut;
+  });
   return { move, setAside };
 }
 
