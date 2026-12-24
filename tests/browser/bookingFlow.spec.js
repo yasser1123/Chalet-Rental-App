@@ -64,6 +64,8 @@ test('a failed sign-in is explained in Arabic', async ({ browser }) => {
   const page = await openApp(browser);
   await signIn(page, 'assistant', 'not the password');
   await expect(text(page, 'البريد الإلكتروني أو كلمة المرور غير صحيحة.')).toBeVisible();
+  // Arabic reads from right to left, otherwise the full stop stands on the wrong side.
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
 });
 
 test('someone who is not signed in only gets the sign-in screen', async ({ browser }) => {
@@ -90,6 +92,8 @@ test('book, be refused on taken nights, see it live on another phone, cancel', a
   await fillBooking(second, { from: 12, to: 15, guest: 'ضيف ثان' });
   await submit(second);
   await expect(text(second, TAKEN)).toContainText(`ليلة ${day(12)}`);
+  await second.screenshot({ path: 'test-results/screens/refused.png' });
+  await first.screenshot({ path: 'test-results/screens/calendar.png', fullPage: true });
   // An end before the start is refused with its own message.
   await field(second, 'تاريخ نهاية الإيجار:').fill(day(9));
   await submit(second);
@@ -106,6 +110,7 @@ test('book, be refused on taken nights, see it live on another phone, cancel', a
   const bookings = first.getByTestId('card').filter({ visible: true });
   await expect(bookings).toHaveCount(2);
   await expect(bookings.first()).toContainText('هاتف العميل: 01000000000');
+  await first.screenshot({ path: 'test-results/screens/reservations.png' });
   await bookings.filter({ hasText: 'ضيف أول' }).getByRole('button', { name: 'حذف الحجز' }).click();
   await expect(bookings).toHaveCount(1);
   await expect(bookings).toContainText('ضيف ثان');

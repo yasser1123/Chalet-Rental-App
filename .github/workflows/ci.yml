@@ -67,7 +67,7 @@ jobs:
       - run: npm run build:web:emulator
       - run: npm run test:browser
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: always()
         with:
           name: browser-test
           path: test-results

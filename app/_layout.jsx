@@ -1,11 +1,16 @@
 import { useEffect } from 'react';
-import { I18nManager } from 'react-native';
+import { I18nManager, Platform } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { Stack, router, useSegments } from 'expo-router';
 import { SessionProvider, useSession } from '../src/session';
 
 I18nManager.forceRTL(true);
 I18nManager.allowRTL(true);
+// The two lines above do nothing in a browser, where the page itself has a language and a direction.
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  document.documentElement.lang = 'ar';
+  document.documentElement.dir = 'rtl';
+}
 
 const Screens = () => {
   const { user, loading } = useSession();
