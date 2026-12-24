@@ -83,6 +83,14 @@ describe('a new reservation is refused', () => {
     await assertFails(bookStay(database.as('admin'), 'admin', 'no-such-chalet', bookingForm()));
   });
 
+  test('when it also writes a month that is not in any calendar', async () => {
+    const booking = reservation({ checkIn: '2027-07-30', checkOut: '2027-08-02' });
+    const months = { '2027-07': nightsFor('mine', ['30', '31']), '2027-08': nightsFor('mine', ['01']) };
+    // As text, '2027-07x' stands between July and August, so it passes for a month in the middle of the stay.
+    await assertFails(write({ booking, months: { ...months, '2027-07x': nightsFor('mine', daysOf(31)) } }));
+    await assertSucceeds(write({ booking, months }));
+  });
+
   test('when the month record carries something else, such as a name', async () => {
     const batch = writeBatch(db);
     batch.set(at('reservations', 'mine'), reservation());
@@ -195,6 +203,11 @@ describe('a booking that is already there', () => {
     await assertFails(updateDoc(at('reservations', existing), { checkOut: '2027-07-06' }));
   });
 
+  test('does not let in a reservation of no nights at all, which would block nothing and still be listed', async () => {
+    // The month has to be there already: only then do its zero nights add up.
+    await assertFails(write({ booking: reservation({ checkIn: '2027-07-10', checkOut: '2027-07-10' }) }));
+  });
+
   test('is not touched when another booking is cancelled', async () => {
     const other = await bookStay(db, 'assistant-1', PUBLIC_CHALET, bookingForm({ checkIn: '2027-07-10', checkOut: '2027-07-12' }));
     // Cancelling the other one and giving back one night of this one as well.
@@ -252,6 +265,15 @@ test('a cancelled reservation cannot come back without its nights', async () => 
   expect(await cancelBooking(db, PUBLIC_CHALET, 'mine')).toBe(true);
   await assertFails(write({ months: {} }));
   await assertSucceeds(write({ months: { '2027-07': JULY } }));
+});
+
+test('a reservation that lost its nights, for example by hand in the console, cannot take nights again', async () => {
+  await write({ months: { '2027-07': JULY } });
+  await database.withoutRules((open) => setDoc(doc(open, 'chalets', PUBLIC_CHALET, 'months', '2027-07'), { nights: {}, lastReservationId: 'mine' }));
+  await assertFails(write({ booking: null, months: { '2027-07': JULY } }));
+  // It can be cancelled, and then the nights are free for a new booking.
+  await assertSucceeds(deleteDoc(at('reservations', 'mine')));
+  await assertSucceeds(write({ id: 'next', months: { '2027-07': nightsFor('next', ['01', '02', '03']) } }));
 });
 
 describe('long stays', () => {

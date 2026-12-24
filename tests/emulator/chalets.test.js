@@ -79,6 +79,11 @@ describe('the public record refuses', () => {
     await assertFails(updateDoc(doc(admin, 'chalets', PUBLIC_CHALET), { createdAt: serverTimestamp() }));
   });
 
+  test('a creation time that is not a time, even when the record already has it', async () => {
+    await database.withoutRules((db) => updateDoc(doc(db, 'chalets', PUBLIC_CHALET), { createdAt: '2026-01-01' }));
+    await assertFails(updateDoc(doc(admin, 'chalets', PUBLIC_CHALET), { price: 2000 }));
+  });
+
   test("anything but the phone in the owner's record", async () => {
     const owner = doc(admin, 'chalets', PUBLIC_CHALET, 'private', 'owner');
     await assertFails(setDoc(owner, { ownerContact: '0', customerName: 'ضيف' }));
