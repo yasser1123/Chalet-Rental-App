@@ -65,24 +65,34 @@ export async function bookStay(db, uid, chaletId, form) {
 }
 
 /** Cancels one reservation and gives its nights back. Returns false when it was already cancelled. */
-export function cancelBooking(db, chaletId, reservationId) {
+export async function cancelBooking(db, chaletId, reservationId) {
   const reservation = doc(reservationsRef(db, chaletId), reservationId);
-  return runTransaction(
-    db,
-    async (transaction) => {
-      const snapshot = await transaction.get(reservation);
-      if (!snapshot.exists()) return false;
+  try {
+    return await runTransaction(
+      db,
+      async (transaction) => {
+        const snapshot = await transaction.get(reservation);
+        if (!snapshot.exists()) return false;
 
-      const { checkIn, checkOut } = snapshot.data();
-      transaction.delete(reservation);
-      for (const { month, days } of nightsByMonth(checkIn, checkOut)) {
-        const freed = Object.fromEntries(days.map((day) => [`nights.${day}`, deleteField()]));
-        transaction.update(monthRef(db, chaletId, month), { ...freed, lastReservationId: reservationId });
-      }
-      return true;
-    },
-    { maxAttempts: 10 },
-  );
+        const { checkIn, checkOut } = snapshot.data();
+        transaction.delete(reservation);
+        for (const { month, days } of nightsByMonth(checkIn, checkOut)) {
+          const freed = Object.fromEntries(days.map((day) => [`nights.${day}`, deleteField()]));
+          transaction.update(monthRef(db, chaletId, month), { ...freed, lastReservationId: reservationId });
+        }
+        return true;
+      },
+      { maxAttempts: 10 },
+    );
+  } catch (error) {
+    // When someone else cancels it between our reading and our writing, the rules answer
+    // "permission-denied", because there is nothing left to delete. Then it was already cancelled.
+    if (error.code === 'permission-denied') {
+      const gone = await getDocFromServer(reservation).then((snapshot) => !snapshot.exists(), () => false);
+      if (gone) return false;
+    }
+    throw error;
+  }
 }
 
 /** Calls onChange with { '2027-01-05': reservationId } now and after every change. Returns the stop function. */
