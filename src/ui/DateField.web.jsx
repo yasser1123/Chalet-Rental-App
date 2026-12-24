@@ -21,5 +21,6 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 18,
     marginBottom: 8,
+    writingDirection: 'rtl', // see ErrorText.jsx
   },
 });

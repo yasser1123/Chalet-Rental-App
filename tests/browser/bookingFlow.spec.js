@@ -65,7 +65,9 @@ test('a failed sign-in is explained in Arabic', async ({ browser }) => {
   await signIn(page, 'assistant', 'not the password');
   await expect(text(page, 'البريد الإلكتروني أو كلمة المرور غير صحيحة.')).toBeVisible();
   // Arabic reads from right to left, otherwise the full stop stands on the wrong side.
-  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(text(page, 'البريد الإلكتروني أو كلمة المرور غير صحيحة.')).toHaveCSS('direction', 'rtl');
+  // The name of a field stays readable, inside the page, after something is typed in it.
+  await expect(page.getByTestId('text-input-outlined-label-active').filter({ hasText: 'البريد الإلكتروني' }).first()).toBeInViewport();
 });
 
 test('someone who is not signed in only gets the sign-in screen', async ({ browser }) => {
