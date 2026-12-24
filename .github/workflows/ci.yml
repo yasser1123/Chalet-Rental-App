@@ -21,6 +21,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: The phone version still builds
+        run: npx expo export --platform android --output-dir /tmp/android
 
   emulator:
     name: Rules and booking tests on the Firestore emulator
